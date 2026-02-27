@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gurudev's Light — Spiritual Companion</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- API Key Modal -->
+    <div id="api-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="om-symbol">&#x0950;</span>
+                <h2>Welcome to Gurudev's Light</h2>
+                <p class="modal-subtitle">A spiritual companion inspired by the teachings of Swami Chinmayananda</p>
+            </div>
+            <div class="modal-body">
+                <p class="modal-instruction">To begin your journey, please enter your Anthropic API key. Your key is stored only in this browser session and is never saved permanently.</p>
+                <div class="input-group">
+                    <label for="api-key-input">Anthropic API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off">
+                </div>
+                <button id="api-key-submit" class="btn-primary">Begin Journey</button>
+                <p class="modal-note">Your key is used only to connect with the AI and is never stored beyond this session.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="app hidden">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <span class="om-symbol">&#x0950;</span>
+                <div class="header-text">
+                    <h1>Gurudev's Light</h1>
+                    <p class="header-tagline">Spiritual Companion</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <button id="new-chat-btn" class="btn-icon" title="New Conversation">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </button>
+                <button id="settings-btn" class="btn-icon" title="Settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Daily Reflection Banner -->
+        <div id="daily-reflection" class="daily-reflection">
+            <div class="reflection-content">
+                <span class="reflection-label">Daily Reflection</span>
+                <p id="reflection-text" class="reflection-quote"></p>
+                <span id="reflection-source" class="reflection-source"></span>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div id="chat-area" class="chat-area">
+            <!-- Welcome Screen (shown before first message) -->
+            <div id="welcome-screen" class="welcome-screen">
+                <div class="welcome-content">
+                    <span class="welcome-om">&#x0950;</span>
+                    <h2>Hari Om</h2>
+                    <p class="welcome-message">I am here as your spiritual companion, drawing from the timeless wisdom of Vedanta and the teachings of Pujya Gurudev Swami Chinmayananda. Whether you are navigating a difficult time, seeking clarity, or simply wish to explore the deeper questions of life — I am here to walk with you.</p>
+                    <p class="welcome-submessage">Choose a topic below, or share what is on your mind.</p>
+                </div>
+                <div class="topic-starters">
+                    <button class="topic-btn" data-topic="I'm feeling anxious and overwhelmed lately. Can you help me find some peace?">
+                        <span class="topic-icon">&#x1F9D8;</span>
+                        <span class="topic-text">Feeling anxious or overwhelmed</span>
+                    </button>
+                    <button class="topic-btn" data-topic="I'm dealing with the loss of someone close to me and I'm struggling with grief.">
+                        <span class="topic-icon">&#x1F56F;</span>
+                        <span class="topic-text">Dealing with grief or loss</span>
+                    </button>
+                    <button class="topic-btn" data-topic="I feel lost and I'm trying to understand my purpose in life. Can we talk about that?">
+                        <span class="topic-icon">&#x2728;</span>
+                        <span class="topic-text">Understanding my purpose</span>
+                    </button>
+                    <button class="topic-btn" data-topic="I'm struggling with anger and resentment towards someone. How do I let go?">
+                        <span class="topic-icon">&#x1F525;</span>
+                        <span class="topic-text">Anger or resentment</span>
+                    </button>
+                    <button class="topic-btn" data-topic="I want to start meditating but I don't know how to begin. Can you guide me?">
+                        <span class="topic-icon">&#x1F33F;</span>
+                        <span class="topic-text">Learning to meditate</span>
+                    </button>
+                    <button class="topic-btn" data-topic="I'm having difficulties in a close relationship and could use some guidance.">
+                        <span class="topic-icon">&#x1F91D;</span>
+                        <span class="topic-text">Relationship struggles</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Messages Container -->
+            <div id="messages" class="messages hidden"></div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div id="typing-indicator" class="typing-indicator hidden">
+            <div class="typing-avatar">&#x0950;</div>
+            <div class="typing-dots">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-area">
+            <div class="input-container">
+                <textarea id="user-input" placeholder="Share what is on your mind..." rows="1" maxlength="4000"></textarea>
+                <button id="send-btn" class="btn-send" disabled title="Send message">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                    </svg>
+                </button>
+            </div>
+            <p class="input-disclaimer">Gurudev's Light offers spiritual support and is not a substitute for professional mental health care.</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
