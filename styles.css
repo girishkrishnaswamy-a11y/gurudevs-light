@@ -55,127 +55,6 @@ body {
     display: none !important;
 }
 
-/* ---- Modal (API Key Entry) ---- */
-.modal {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(74, 14, 28, 0.4);
-    backdrop-filter: blur(8px);
-    padding: 20px;
-}
-
-.modal-content {
-    background: var(--warm-white);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    max-width: 460px;
-    width: 100%;
-    overflow: hidden;
-}
-
-.modal-header {
-    text-align: center;
-    padding: 36px 32px 20px;
-    background: linear-gradient(135deg, var(--maroon) 0%, var(--maroon-deep) 100%);
-    color: white;
-}
-
-.modal-header .om-symbol {
-    font-size: 40px;
-    display: block;
-    margin-bottom: 12px;
-    color: var(--gold-light);
-}
-
-.modal-header h2 {
-    font-family: var(--font-serif);
-    font-size: 26px;
-    font-weight: 600;
-    margin-bottom: 6px;
-}
-
-.modal-subtitle {
-    font-size: 13px;
-    opacity: 0.85;
-    line-height: 1.5;
-    font-weight: 300;
-}
-
-.modal-body {
-    padding: 28px 32px 32px;
-}
-
-.modal-instruction {
-    font-size: 14px;
-    color: var(--text-secondary);
-    margin-bottom: 20px;
-    line-height: 1.6;
-}
-
-.input-group {
-    margin-bottom: 20px;
-}
-
-.input-group label {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    margin-bottom: 6px;
-}
-
-.input-group input {
-    width: 100%;
-    padding: 12px 14px;
-    font-size: 14px;
-    font-family: var(--font-sans);
-    border: 1.5px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--cream);
-    color: var(--text-primary);
-    transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.input-group input:focus {
-    outline: none;
-    border-color: var(--saffron);
-    box-shadow: 0 0 0 3px var(--saffron-glow);
-}
-
-.btn-primary {
-    width: 100%;
-    padding: 13px 20px;
-    font-size: 15px;
-    font-weight: 500;
-    font-family: var(--font-sans);
-    color: white;
-    background: linear-gradient(135deg, var(--saffron) 0%, var(--saffron-light) 100%);
-    border: none;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.2s;
-}
-
-.btn-primary:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(232, 122, 46, 0.35);
-}
-
-.btn-primary:active {
-    transform: translateY(0);
-}
-
-.modal-note {
-    font-size: 12px;
-    color: var(--text-muted);
-    text-align: center;
-    margin-top: 16px;
-}
-
 /* ---- App Layout ---- */
 .app {
     display: flex;
@@ -246,6 +125,22 @@ body {
 .btn-icon:hover {
     background: rgba(255, 255, 255, 0.2);
     color: white;
+}
+
+/* ---- Remaining Messages Counter ---- */
+.remaining-counter {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 400;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+}
+
+.remaining-counter.low {
+    color: #FFB74D;
+    background: rgba(255, 183, 77, 0.15);
 }
 
 /* ---- Daily Reflection ---- */
@@ -627,6 +522,79 @@ body {
 .btn-send:not(:disabled):hover {
     transform: scale(1.05);
     box-shadow: 0 3px 10px rgba(232, 122, 46, 0.4);
+}
+
+/* ---- Microphone Button ---- */
+.btn-mic {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 50%;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+}
+
+.btn-mic:hover {
+    border-color: var(--saffron);
+    color: var(--saffron);
+}
+
+.btn-mic.listening {
+    border-color: #E53935;
+    color: #E53935;
+    background: rgba(229, 57, 53, 0.08);
+    animation: pulse-mic 1.5s infinite;
+}
+
+@keyframes pulse-mic {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(229, 57, 53, 0.3);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(229, 57, 53, 0);
+    }
+}
+
+/* ---- Voice Toggle (Speaker) ---- */
+.btn-voice-toggle {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    color: var(--saffron);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.2s;
+}
+
+.btn-voice-toggle:hover {
+    color: var(--saffron-light);
+}
+
+.btn-voice-toggle .icon-speaker-off {
+    display: none;
+}
+
+.btn-voice-toggle.muted {
+    color: var(--text-muted);
+}
+
+.btn-voice-toggle.muted .icon-speaker-on {
+    display: none;
+}
+
+.btn-voice-toggle.muted .icon-speaker-off {
+    display: block;
 }
 
 .input-disclaimer {

@@ -186,16 +186,17 @@ const DAILY_REFLECTIONS = [
 
 // ---- Application State ----
 const state = {
-    apiKey: null,
     conversationHistory: [],
-    isGenerating: false
+    isGenerating: false,
+    messagesRemaining: null,
+    isListening: false,
+    voiceEnabled: true,
+    recognition: null,
+    synthesis: window.speechSynthesis
 };
 
 // ---- DOM Elements ----
 const dom = {
-    modal: document.getElementById('api-modal'),
-    apiKeyInput: document.getElementById('api-key-input'),
-    apiKeySubmit: document.getElementById('api-key-submit'),
     app: document.getElementById('app'),
     welcomeScreen: document.getElementById('welcome-screen'),
     messagesContainer: document.getElementById('messages'),
@@ -206,23 +207,18 @@ const dom = {
     reflectionText: document.getElementById('reflection-text'),
     reflectionSource: document.getElementById('reflection-source'),
     newChatBtn: document.getElementById('new-chat-btn'),
-    settingsBtn: document.getElementById('settings-btn'),
-    topicButtons: document.querySelectorAll('.topic-btn')
+    topicButtons: document.querySelectorAll('.topic-btn'),
+    remainingCounter: document.getElementById('remaining-counter'),
+    micBtn: document.getElementById('mic-btn'),
+    voiceToggle: document.getElementById('voice-toggle')
 };
 
 // ---- Initialize App ----
 function init() {
     setupDailyReflection();
     setupEventListeners();
-    checkExistingSession();
-}
-
-function checkExistingSession() {
-    const savedKey = sessionStorage.getItem('gl_api_key');
-    if (savedKey) {
-        state.apiKey = savedKey;
-        showApp();
-    }
+    setupSpeechRecognition();
+    dom.userInput.focus();
 }
 
 function setupDailyReflection() {
@@ -240,12 +236,6 @@ function setupDailyReflection() {
 
 // ---- Event Listeners ----
 function setupEventListeners() {
-    // API Key submission
-    dom.apiKeySubmit.addEventListener('click', handleApiKeySubmit);
-    dom.apiKeyInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') handleApiKeySubmit();
-    });
-
     // Send message
     dom.sendBtn.addEventListener('click', handleSendMessage);
     dom.userInput.addEventListener('keydown', (e) => {
@@ -276,39 +266,15 @@ function setupEventListeners() {
     // New chat
     dom.newChatBtn.addEventListener('click', handleNewChat);
 
-    // Settings (re-enter API key)
-    dom.settingsBtn.addEventListener('click', () => {
-        state.apiKey = null;
-        sessionStorage.removeItem('gl_api_key');
-        handleNewChat();
-        dom.app.classList.add('hidden');
-        dom.modal.classList.remove('hidden');
-        dom.apiKeyInput.value = '';
-        dom.apiKeyInput.focus();
-    });
-}
-
-// ---- API Key Handling ----
-function handleApiKeySubmit() {
-    const key = dom.apiKeyInput.value.trim();
-    if (!key) {
-        shakeElement(dom.apiKeyInput);
-        return;
+    // Microphone button
+    if (dom.micBtn) {
+        dom.micBtn.addEventListener('click', toggleListening);
     }
-    if (!key.startsWith('sk-ant-')) {
-        showError('Please enter a valid Anthropic API key (starts with sk-ant-)');
-        shakeElement(dom.apiKeyInput);
-        return;
-    }
-    state.apiKey = key;
-    sessionStorage.setItem('gl_api_key', key);
-    showApp();
-}
 
-function showApp() {
-    dom.modal.classList.add('hidden');
-    dom.app.classList.remove('hidden');
-    dom.userInput.focus();
+    // Voice toggle (speaker on/off)
+    if (dom.voiceToggle) {
+        dom.voiceToggle.addEventListener('click', toggleVoiceOutput);
+    }
 }
 
 // ---- Message Handling ----
@@ -365,7 +331,7 @@ function formatMessage(text) {
         // Italic
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         // Blockquotes
-        .replace(/^>\s?(.*)/gm, '<blockquote>$1</blockquote>')
+        .replace(/^&gt;\s?(.*)/gm, '<blockquote>$1</blockquote>')
         // Line breaks to paragraphs
         .split(/\n\n+/)
         .map(para => `<p>${para.replace(/\n/g, '<br>')}</p>`)
@@ -384,7 +350,7 @@ function scrollToBottom() {
     });
 }
 
-// ---- API Communication ----
+// ---- API Communication (via server proxy) ----
 async function generateResponse() {
     state.isGenerating = true;
     dom.sendBtn.disabled = true;
@@ -392,37 +358,30 @@ async function generateResponse() {
     scrollToBottom();
 
     try {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
+        const response = await fetch('/api/chat', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'x-api-key': state.apiKey,
-                'anthropic-version': '2023-06-01',
-                'anthropic-dangerous-direct-browser-access': 'true'
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                model: 'claude-sonnet-4-20250514',
-                max_tokens: 1024,
                 system: SYSTEM_PROMPT,
                 messages: state.conversationHistory
             })
         });
 
+        const data = await response.json();
+
         if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            if (response.status === 401) {
-                throw new Error('Invalid API key. Please check your key and try again.');
-            } else if (response.status === 429) {
-                throw new Error('Rate limit reached. Please wait a moment and try again.');
-            } else if (response.status === 529) {
-                throw new Error('The API is temporarily overloaded. Please try again in a moment.');
-            } else {
-                throw new Error(errorData.error?.message || `API error (${response.status})`);
-            }
+            throw new Error(data.error || `Something went wrong (${response.status})`);
         }
 
-        const data = await response.json();
         const assistantMessage = data.content[0].text;
+
+        // Update remaining messages counter
+        if (data.remaining !== undefined) {
+            state.messagesRemaining = data.remaining;
+            updateRemainingCounter();
+        }
 
         // Check for crisis content and add banner if needed
         const crisisDetected = detectCrisis(state.conversationHistory[state.conversationHistory.length - 1].content);
@@ -433,6 +392,9 @@ async function generateResponse() {
         addMessage('companion', assistantMessage);
         state.conversationHistory.push({ role: 'assistant', content: assistantMessage });
 
+        // Speak the response aloud
+        speakText(assistantMessage);
+
         if (crisisDetected) {
             addCrisisBanner();
         }
@@ -440,21 +402,17 @@ async function generateResponse() {
     } catch (error) {
         dom.typingIndicator.classList.add('hidden');
         showError(error.message);
-
-        // If auth error, prompt to re-enter key
-        if (error.message.includes('Invalid API key')) {
-            setTimeout(() => {
-                state.apiKey = null;
-                sessionStorage.removeItem('gl_api_key');
-                dom.app.classList.add('hidden');
-                dom.modal.classList.remove('hidden');
-                dom.apiKeyInput.value = '';
-                dom.apiKeyInput.focus();
-            }, 2500);
-        }
     } finally {
         state.isGenerating = false;
         dom.sendBtn.disabled = !dom.userInput.value.trim();
+    }
+}
+
+// ---- Rate Limit Counter ----
+function updateRemainingCounter() {
+    if (dom.remainingCounter && state.messagesRemaining !== null) {
+        dom.remainingCounter.textContent = `${state.messagesRemaining} messages remaining this hour`;
+        dom.remainingCounter.classList.toggle('low', state.messagesRemaining <= 5);
     }
 }
 
@@ -483,12 +441,17 @@ function addCrisisBanner() {
 
 // ---- New Chat ----
 function handleNewChat() {
+    // Stop any ongoing speech
+    if (state.synthesis) state.synthesis.cancel();
+    if (state.recognition && state.isListening) state.recognition.stop();
+
     state.conversationHistory = [];
     dom.messagesContainer.innerHTML = '';
     dom.messagesContainer.classList.add('hidden');
     dom.welcomeScreen.classList.remove('hidden');
     dom.typingIndicator.classList.add('hidden');
     dom.userInput.value = '';
+    dom.userInput.placeholder = 'Share what is on your mind...';
     dom.userInput.style.height = 'auto';
     dom.sendBtn.disabled = true;
     state.isGenerating = false;
@@ -506,28 +469,135 @@ function showError(message) {
 
     setTimeout(() => {
         toast.remove();
-    }, 4000);
+    }, 5000);
 }
 
-function shakeElement(el) {
-    el.style.animation = 'none';
-    el.offsetHeight; // trigger reflow
-    el.style.animation = 'shake 0.4s ease';
-    setTimeout(() => { el.style.animation = ''; }, 400);
-}
-
-// Add shake animation
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes shake {
-        0%, 100% { transform: translateX(0); }
-        20% { transform: translateX(-6px); }
-        40% { transform: translateX(6px); }
-        60% { transform: translateX(-4px); }
-        80% { transform: translateX(4px); }
+// ---- Speech Recognition (Voice Input) ----
+function setupSpeechRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        // Browser doesn't support speech recognition — hide mic button
+        if (dom.micBtn) dom.micBtn.style.display = 'none';
+        return;
     }
-`;
-document.head.appendChild(style);
+
+    state.recognition = new SpeechRecognition();
+    state.recognition.continuous = false;
+    state.recognition.interimResults = true;
+    state.recognition.lang = 'en-US';
+
+    state.recognition.onstart = () => {
+        state.isListening = true;
+        if (dom.micBtn) dom.micBtn.classList.add('listening');
+    };
+
+    state.recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+        }
+        dom.userInput.value = transcript;
+        dom.userInput.style.height = 'auto';
+        dom.userInput.style.height = Math.min(dom.userInput.scrollHeight, 120) + 'px';
+        dom.sendBtn.disabled = !transcript.trim() || state.isGenerating;
+
+        // Auto-send when speech recognition finalizes
+        if (event.results[event.results.length - 1].isFinal) {
+            // Small delay so user can see what was transcribed
+            setTimeout(() => {
+                if (dom.userInput.value.trim()) {
+                    handleSendMessage();
+                }
+            }, 600);
+        }
+    };
+
+    state.recognition.onerror = (event) => {
+        state.isListening = false;
+        if (dom.micBtn) dom.micBtn.classList.remove('listening');
+        if (event.error === 'not-allowed') {
+            showError('Microphone access was denied. Please allow microphone access in your browser settings.');
+        } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+            showError('Voice recognition error. Please try again.');
+        }
+    };
+
+    state.recognition.onend = () => {
+        state.isListening = false;
+        if (dom.micBtn) dom.micBtn.classList.remove('listening');
+    };
+}
+
+function toggleListening() {
+    if (!state.recognition) return;
+
+    // Stop any ongoing speech output first
+    if (state.synthesis) state.synthesis.cancel();
+
+    if (state.isListening) {
+        state.recognition.stop();
+    } else {
+        dom.userInput.value = '';
+        dom.userInput.placeholder = 'Listening...';
+        state.recognition.start();
+    }
+}
+
+// ---- Speech Synthesis (Voice Output) ----
+function speakText(text) {
+    if (!state.voiceEnabled || !state.synthesis) return;
+
+    // Cancel any ongoing speech
+    state.synthesis.cancel();
+
+    // Clean text for speech (remove markdown, etc.)
+    const cleanText = text
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/\*(.*?)\*/g, '$1')
+        .replace(/^>\s?/gm, '')
+        .replace(/#{1,6}\s/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/https?:\/\/\S+/g, '')
+        .trim();
+
+    // Split into sentences for more natural pacing
+    const sentences = cleanText.match(/[^.!?]+[.!?]+/g) || [cleanText];
+
+    let delay = 0;
+    sentences.forEach((sentence, i) => {
+        const utterance = new SpeechSynthesisUtterance(sentence.trim());
+        utterance.rate = 0.92;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+
+        // Try to pick a warm, natural-sounding voice
+        const voices = state.synthesis.getVoices();
+        const preferred = voices.find(v =>
+            v.name.includes('Samantha') ||
+            v.name.includes('Google UK English Female') ||
+            v.name.includes('Microsoft Zira') ||
+            v.name.includes('Karen') ||
+            v.name.includes('Moira')
+        ) || voices.find(v => v.lang.startsWith('en') && v.name.includes('Female'))
+          || voices.find(v => v.lang.startsWith('en'))
+          || voices[0];
+
+        if (preferred) utterance.voice = preferred;
+
+        state.synthesis.speak(utterance);
+    });
+}
+
+function toggleVoiceOutput() {
+    state.voiceEnabled = !state.voiceEnabled;
+    if (dom.voiceToggle) {
+        dom.voiceToggle.classList.toggle('muted', !state.voiceEnabled);
+        dom.voiceToggle.title = state.voiceEnabled ? 'Voice on — click to mute' : 'Voice off — click to unmute';
+    }
+    if (!state.voiceEnabled && state.synthesis) {
+        state.synthesis.cancel();
+    }
+}
 
 // ---- Start ----
 document.addEventListener('DOMContentLoaded', init);
